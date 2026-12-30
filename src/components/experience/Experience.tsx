@@ -108,17 +108,9 @@ export function Experience({
   const [contextLost, setContextLost] = useState(false);
   const initialPreset = getDiscoverPreset(isPortrait);
 
-  // Crisp high-DPI balance: mobile renders at full 2×–2.5× (matches ~1080p laptop sharpness
-  // without extreme 2.75–3× fragment fill-rate stalls); desktop remains untouched at [1, 2].
-  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
-  const lowMemoryMobile =
-    isMobile &&
-    ((nav?.hardwareConcurrency ?? 8) <= 4 || (nav?.deviceMemory ?? 8) <= 4);
-  const adaptiveDpr: [number, number] = isMobile
-    ? lowMemoryMobile
-      ? [1, 2]
-      : [1, 2.5]
-    : [1, 2];
+  // Balanced sharp DPR: mobile gets crisp 2.0× (~1.32 MP at 844×390 — 1.8× sharper than old 1.5×,
+  // 36% less GPU fill-rate than 2.5×). Desktop stays untouched at [1, 2].
+  const adaptiveDpr: [number, number] = [1, 2];
 
   if (contextLost) {
     return (
@@ -164,7 +156,7 @@ export function Experience({
         <fogExp2 attach="fog" args={[WORLD_COLORS.fog, 0.00024]} />
 
         <Environment />
-        <Lighting />
+        <Lighting isMobile={isMobile} />
         <River />
         <Skyline />
         <GwensPlatform />

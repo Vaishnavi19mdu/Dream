@@ -246,8 +246,8 @@ export function GwensPlatformCamera({
       const dy = e.clientY - lastPtrRef.current.y;
       lastPtrRef.current = { x: e.clientX, y: e.clientY };
 
-      // Preserve exact desktop mouse sensitivity (0.0026); slightly smoother touch sweep on mobile
-      const sensitivity = e.pointerType === 'touch' ? 0.0036 : 0.0026;
+      // Preserve exact desktop mouse sensitivity (0.0026); responsive 1-thumb sweep on mobile touch
+      const sensitivity = e.pointerType === 'touch' ? 0.0042 : 0.0026;
       desiredYawRef.current -= dx * sensitivity;
       desiredPitchRef.current = THREE.MathUtils.clamp(
         desiredPitchRef.current - dy * sensitivity,

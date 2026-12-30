@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import { SUN_DIRECTION } from '../../utils/sceneConstants';
 
-export function Lighting() {
+interface LightingProps {
+  isMobile?: boolean;
+}
+
+export function Lighting({ isMobile = false }: LightingProps) {
+  const shadowSize = isMobile ? 1024 : 2048;
   const keyLightPos = useMemo<[number, number, number]>(() => {
     const dist = 1100;
     return [
@@ -19,8 +24,8 @@ export function Lighting() {
         intensity={2.35}
         color="#f6d5bc"
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
         shadow-camera-near={200}
         shadow-camera-far={2400}
         shadow-camera-left={-640}

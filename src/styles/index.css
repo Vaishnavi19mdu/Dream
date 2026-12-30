@@ -801,9 +801,10 @@ body,
     font-size: 0.58rem;
     letter-spacing: 0.18em;
     border-radius: 6px;
-    background: rgba(12, 16, 26, 0.42);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(12, 16, 26, 0.76);
+    /* Disable costly live WebGL framebuffer Gaussian blurs on mobile GPUs */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .ui-bottom-actions {
@@ -823,9 +824,9 @@ body,
     font-size: 0.58rem;
     letter-spacing: 0.18em;
     border-radius: 6px;
-    background: rgba(12, 16, 26, 0.42);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(12, 16, 26, 0.76);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .viewpoint-prompt {
@@ -919,9 +920,9 @@ body,
     font-size: 0.54rem;
     letter-spacing: 0.16em;
     border-radius: 6px;
-    background: rgba(12, 16, 26, 0.44);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(12, 16, 26, 0.78);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .viewpoint-control-cluster {
@@ -930,11 +931,20 @@ body,
     gap: 6px;
   }
 
+  .viewpoint-sheet-backdrop {
+    background: rgba(6, 8, 14, 0.56);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
   .viewpoint-list.is-mobile-sheet {
     left: max(20px, env(safe-area-inset-left, 0px));
     right: max(20px, env(safe-area-inset-right, 0px));
     bottom: max(10px, env(safe-area-inset-bottom, 0px));
     max-height: 76dvh;
+    background: rgba(12, 16, 26, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .viewpoint-sheet-grid {
@@ -1116,13 +1126,12 @@ body,
   border-radius: 50%;
   background: radial-gradient(
     circle at 50% 50%,
-    rgba(244, 236, 220, 0.06) 0%,
-    rgba(12, 16, 26, 0.44) 72%,
-    rgba(12, 16, 26, 0.62) 100%
+    rgba(244, 236, 220, 0.08) 0%,
+    rgba(12, 16, 26, 0.58) 72%,
+    rgba(12, 16, 26, 0.78) 100%
   );
-  border: 1px solid rgba(244, 236, 220, 0.24);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(244, 236, 220, 0.28);
+  /* No backdrop-filter blur over live WebGL canvas — prevents full-frame GPU stalls on phones */
   box-shadow:
     inset 0 0 18px rgba(8, 10, 16, 0.48),
     0 8px 26px rgba(6, 8, 14, 0.34);
