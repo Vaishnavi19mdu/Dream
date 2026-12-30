@@ -1,5 +1,5 @@
 import { Suspense, MutableRefObject, useEffect, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Environment } from './Environment';
 import { Lighting } from './Lighting';
@@ -45,6 +45,46 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * Mobile-only anisotropic texture sharpening (keeps desktop 100% untouched).
+ * Raises grazing-angle texture sharpness on high-DPI phones so distant skyscraper windows,
+ * brick facades, bridge metalwork, and promenade paving remain crisp instead of smearing.
+ */
+function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
+  const { gl, scene } = useThree();
+
+  useEffect(() => {
+    if (!enabled) return;
+    const targetAniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    if (targetAniso <= 4) return;
+
+    const apply = () => {
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.material) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const mat of mats) {
+          const std = mat as THREE.MeshStandardMaterial;
+          const maps = [std.map, std.bumpMap, std.emissiveMap, std.roughnessMap, std.normalMap];
+          for (const tex of maps) {
+            if (tex && tex.anisotropy < targetAniso) {
+              tex.anisotropy = targetAniso;
+              tex.needsUpdate = true;
+            }
+          }
+        }
+      });
+    };
+
+    apply();
+    // Re-apply once GLB Suspense children finish mounting
+    const t = window.setTimeout(apply, 1200);
+    return () => window.clearTimeout(t);
+  }, [enabled, gl, scene]);
+
+  return null;
+}
+
 export function Experience({
   cameraMode,
   isMobile,
@@ -66,16 +106,17 @@ export function Experience({
   const [contextLost, setContextLost] = useState(false);
   const initialPreset = getDiscoverPreset(isPortrait);
 
-  // Adaptive pixel ratio & shadow fidelity tuned to real device capability without altering visual style
+  // Preserve crisp retina-grade resolution on phones while keeping desktop untouched ([1, 2]).
+  // Previously mobile capped DPR at 1.25–1.5× (only 17%–25% of native pixels on 3× OLED phones).
   const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
-  const lowPowerDevice =
+  const lowMemoryMobile =
     isMobile &&
     ((nav?.hardwareConcurrency ?? 8) <= 4 || (nav?.deviceMemory ?? 8) <= 4);
-  const adaptiveDpr: [number, number] = lowPowerDevice
-    ? [1, 1.25]
-    : isMobile
-      ? [1, 1.5]
-      : [1, 2];
+  const adaptiveDpr: [number, number] = isMobile
+    ? lowMemoryMobile
+      ? [1, 2.25]
+      : [1, 2.75]
+    : [1, 2];
 
   if (contextLost) {
     return (
@@ -92,7 +133,7 @@ export function Experience({
   return (
     <div className="canvas-layer">
       <Canvas
-        shadows={lowPowerDevice ? true : 'percentage'}
+        shadows="percentage"
         dpr={adaptiveDpr}
         camera={{
           position: initialPreset.position,
@@ -136,6 +177,8 @@ export function Experience({
           </group>
           <ReadySignal onReady={onReady} />
         </Suspense>
+
+        <MobileTextureSharpness enabled={isMobile} />
 
         <ViewpointManager
           activeViewpointId={activeViewpointId}
