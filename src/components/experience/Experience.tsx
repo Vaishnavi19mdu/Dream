@@ -57,6 +57,7 @@ function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     const targetAniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     if (targetAniso <= 4) return;
+    const updated = new Set<THREE.Texture>();
 
     const apply = () => {
       scene.traverse((obj) => {
@@ -67,9 +68,10 @@ function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
           const std = mat as THREE.MeshStandardMaterial;
           const maps = [std.map, std.bumpMap, std.emissiveMap, std.roughnessMap, std.normalMap];
           for (const tex of maps) {
-            if (tex && tex.anisotropy < targetAniso) {
+            if (tex && !updated.has(tex) && tex.anisotropy < targetAniso) {
               tex.anisotropy = targetAniso;
               tex.needsUpdate = true;
+              updated.add(tex);
             }
           }
         }
@@ -77,8 +79,8 @@ function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
     };
 
     apply();
-    // Re-apply once GLB Suspense children finish mounting
-    const t = window.setTimeout(apply, 1200);
+    // Apply once more after GLB Suspense children mount (deduplicated via Set — zero re-uploads)
+    const t = window.setTimeout(apply, 1400);
     return () => window.clearTimeout(t);
   }, [enabled, gl, scene]);
 
@@ -106,16 +108,16 @@ export function Experience({
   const [contextLost, setContextLost] = useState(false);
   const initialPreset = getDiscoverPreset(isPortrait);
 
-  // Preserve crisp retina-grade resolution on phones while keeping desktop untouched ([1, 2]).
-  // Previously mobile capped DPR at 1.25–1.5× (only 17%–25% of native pixels on 3× OLED phones).
+  // Crisp high-DPI balance: mobile renders at full 2×–2.5× (matches ~1080p laptop sharpness
+  // without extreme 2.75–3× fragment fill-rate stalls); desktop remains untouched at [1, 2].
   const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
   const lowMemoryMobile =
     isMobile &&
     ((nav?.hardwareConcurrency ?? 8) <= 4 || (nav?.deviceMemory ?? 8) <= 4);
   const adaptiveDpr: [number, number] = isMobile
     ? lowMemoryMobile
-      ? [1, 2.25]
-      : [1, 2.75]
+      ? [1, 2]
+      : [1, 2.5]
     : [1, 2];
 
   if (contextLost) {

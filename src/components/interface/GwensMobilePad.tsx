@@ -1,4 +1,4 @@
-import { MutableRefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { MutableRefObject, useCallback, useEffect, useRef } from 'react';
 import { GwenMoveInput } from '../camera/GwensPlatformCamera';
 
 interface GwensMobilePadProps {
@@ -11,26 +11,37 @@ const DEADZONE = 0.08;
 /**
  * Game-style floating circular analog virtual joystick displayed exclusively on mobile/touch
  * devices while inside Gwen's Roadway.
+ * - Direct DOM-ref transform updates eliminate React re-renders during 60–120 Hz thumb drags.
  * - Full 360° continuous directional input including smooth diagonals.
  * - Strict pointerId capture so simultaneous camera-look touches never fight the joystick.
  * - Automatically springs back to neutral on release, cancel, blur, or unmount.
  * - Exposes NO movement-limit text, radius graphics, or debug boundaries.
  */
 export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const baseRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
   const interactedRef = useRef(false);
-  const [thumbOffset, setThumbOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isActive, setIsActive] = useState(false);
+
+  const setActiveVisual = useCallback((active: boolean) => {
+    rootRef.current?.classList.toggle('is-active', active);
+  }, []);
+
+  const setThumbTransform = useCallback((x: number, y: number) => {
+    if (thumbRef.current) {
+      thumbRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    }
+  }, []);
 
   const resetStick = useCallback(() => {
     pointerIdRef.current = null;
     interactedRef.current = false;
     moveInputRef.current.forward = 0;
     moveInputRef.current.right = 0;
-    setThumbOffset({ x: 0, y: 0 });
-    setIsActive(false);
-  }, [moveInputRef]);
+    setThumbTransform(0, 0);
+    setActiveVisual(false);
+  }, [moveInputRef, setThumbTransform, setActiveVisual]);
 
   const updateFromClientPos = useCallback(
     (clientX: number, clientY: number) => {
@@ -51,7 +62,7 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
         dy *= s;
       }
 
-      setThumbOffset({ x: dx, y: dy });
+      setThumbTransform(dx, dy);
 
       const nx = maxRadius > 0 ? dx / maxRadius : 0;
       const ny = maxRadius > 0 ? dy / maxRadius : 0;
@@ -74,7 +85,7 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
         onInteract();
       }
     },
-    [moveInputRef, onInteract]
+    [moveInputRef, onInteract, setThumbTransform]
   );
 
   useEffect(() => {
@@ -100,7 +111,7 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
     } catch {
       // Synthetic events without an active pointer may skip capture safely
     }
-    setIsActive(true);
+    setActiveVisual(true);
     updateFromClientPos(e.clientX, e.clientY);
   };
 
@@ -125,7 +136,8 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
 
   return (
     <div
-      className={`gwen-joystick ${isActive ? 'is-active' : ''}`}
+      ref={rootRef}
+      className="gwen-joystick"
       role="group"
       aria-label="Movement joystick"
       onTouchStart={(e) => e.stopPropagation()}
@@ -147,10 +159,9 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
         <span className="gwen-joystick-tick gwen-joystick-tick--e" aria-hidden="true" />
         <span className="gwen-joystick-inner-ring" aria-hidden="true" />
         <div
+          ref={thumbRef}
           className="gwen-joystick-thumb"
-          style={{
-            transform: `translate3d(${thumbOffset.x}px, ${thumbOffset.y}px, 0)`,
-          }}
+          style={{ transform: 'translate3d(0px, 0px, 0)' }}
         >
           <span className="gwen-joystick-thumb-core" aria-hidden="true" />
         </div>

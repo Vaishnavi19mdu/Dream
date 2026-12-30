@@ -87,6 +87,8 @@ export function GwensPlatformCamera({
   const desiredOffZRef = useRef(0);
   const currentOffXRef = useRef(0);
   const currentOffZRef = useRef(0);
+  const velXRef = useRef(0);
+  const velZRef = useRef(0);
   const desiredFovRef = useRef<number>(POV.fov);
 
   // Subtle human walking stride animation state (strictly zero when stationary)
@@ -121,6 +123,8 @@ export function GwensPlatformCamera({
     desiredOffZRef.current = 0;
     currentOffXRef.current = 0;
     currentOffZRef.current = 0;
+    velXRef.current = 0;
+    velZRef.current = 0;
     desiredFovRef.current = POV.fov;
     walkPhaseRef.current = 0;
     bobBlendRef.current = 0;
@@ -156,6 +160,8 @@ export function GwensPlatformCamera({
     desiredOffZRef.current = 0;
     currentOffXRef.current = 0;
     currentOffZRef.current = 0;
+    velXRef.current = 0;
+    velZRef.current = 0;
     desiredFovRef.current = POV.fov;
     walkPhaseRef.current = 0;
     bobBlendRef.current = 0;
@@ -389,38 +395,66 @@ export function GwensPlatformCamera({
 
     const inputFwd = THREE.MathUtils.clamp(kFwd + mFwd, -1, 1);
     const inputRight = THREE.MathUtils.clamp(kRight + mRight, -1, 1);
-    const inputMag = Math.min(1, Math.hypot(inputFwd, inputRight));
+    const rawMag = Math.hypot(inputFwd, inputRight);
+    const inputMag = Math.min(1, rawMag);
 
     const isFastWalk = keysRef.current.shift || speedToggleFastRef.current;
-    // Two natural human speeds increased by exact +13.5%: stroll (2.7297 m/s) vs brisk (6.4922 m/s)
+    // Preserve exact established walking speeds (+30% then +13.5%): stroll (2.7297 m/s), brisk (6.4922 m/s)
     const walkSpeed = isFastWalk ? 5.72 * 1.135 : 2.405 * 1.135;
-    const lateralSpeed = isFastWalk ? 2.405 * 1.135 : 1.495 * 1.135;
 
+    // Camera-relative unit target velocity (fixes diagonal skew & slow cross-river walking!)
+    let targetVelX = 0;
+    let targetVelZ = 0;
     if (inputMag > 0.01) {
+      const inv = 1 / rawMag;
+      const nFwd = inputFwd * inv * inputMag;
+      const nRight = inputRight * inv * inputMag;
       _fwd.set(-Math.sin(currentYawRef.current), 0, -Math.cos(currentYawRef.current));
       _right.set(Math.cos(currentYawRef.current), 0, -Math.sin(currentYawRef.current));
-
-      const nx = desiredOffXRef.current + (_fwd.x * inputFwd + _right.x * inputRight) * walkSpeed * dt;
-      const nz = desiredOffZRef.current + (_fwd.z * inputFwd + _right.z * inputRight) * lateralSpeed * dt;
-
-      const worldX = THREE.MathUtils.clamp(
-        POV.position[0] + nx,
-        POV.minLongitudinalX,
-        POV.maxLongitudinalX
-      );
-      const clampedLat = THREE.MathUtils.clamp(nz, -POV.maxLateralOffsetMeters, POV.maxLateralOffsetMeters);
-      const worldZ = THREE.MathUtils.clamp(POV.position[2] + clampedLat, POV.minSafeZ, POV.maxSafeZ);
-
-      desiredOffXRef.current = worldX - POV.position[0];
-      desiredOffZRef.current = worldZ - POV.position[2];
+      targetVelX = (_fwd.x * nFwd + _right.x * nRight) * walkSpeed;
+      targetVelZ = (_fwd.z * nFwd + _right.z * nRight) * walkSpeed;
     }
+
+    // Crisp velocity acceleration (16) and smooth natural deceleration (11.5) — zero rubbery lag
+    const velLambda = inputMag > 0.01 ? 16.0 : 11.5;
+    velXRef.current = THREE.MathUtils.damp(velXRef.current, targetVelX, velLambda, dt);
+    velZRef.current = THREE.MathUtils.damp(velZRef.current, targetVelZ, velLambda, dt);
+    if (Math.abs(velXRef.current) < 0.002 && inputMag < 0.01) velXRef.current = 0;
+    if (Math.abs(velZRef.current) < 0.002 && inputMag < 0.01) velZRef.current = 0;
 
     const prevOffX = currentOffXRef.current;
     const prevOffZ = currentOffZRef.current;
-    currentOffXRef.current = THREE.MathUtils.damp(currentOffXRef.current, desiredOffXRef.current, 7.2, dt);
-    currentOffZRef.current = THREE.MathUtils.damp(currentOffZRef.current, desiredOffZRef.current, 7.2, dt);
-    currentYawRef.current = THREE.MathUtils.damp(currentYawRef.current, desiredYawRef.current, 9.5, dt);
-    currentPitchRef.current = THREE.MathUtils.damp(currentPitchRef.current, desiredPitchRef.current, 9.5, dt);
+
+    const nextWorldX = POV.position[0] + currentOffXRef.current + velXRef.current * dt;
+    const clampedWorldX = THREE.MathUtils.clamp(
+      nextWorldX,
+      POV.minLongitudinalX,
+      POV.maxLongitudinalX
+    );
+    if (clampedWorldX !== nextWorldX) velXRef.current = 0;
+
+    const nextOffZ = currentOffZRef.current + velZRef.current * dt;
+    const clampedLat = THREE.MathUtils.clamp(
+      nextOffZ,
+      -POV.maxLateralOffsetMeters,
+      POV.maxLateralOffsetMeters
+    );
+    const clampedWorldZ = THREE.MathUtils.clamp(
+      POV.position[2] + clampedLat,
+      POV.minSafeZ,
+      POV.maxSafeZ
+    );
+    if (Math.abs(clampedWorldZ - (POV.position[2] + nextOffZ)) > 1e-4) {
+      velZRef.current = 0;
+    }
+
+    currentOffXRef.current = clampedWorldX - POV.position[0];
+    currentOffZRef.current = clampedWorldZ - POV.position[2];
+    desiredOffXRef.current = currentOffXRef.current;
+    desiredOffZRef.current = currentOffZRef.current;
+
+    currentYawRef.current = THREE.MathUtils.damp(currentYawRef.current, desiredYawRef.current, 12.0, dt);
+    currentPitchRef.current = THREE.MathUtils.damp(currentPitchRef.current, desiredPitchRef.current, 12.0, dt);
 
     // Subtle human-like walking bob ONLY while actually moving across the promenade
     const actualStepSpeed =

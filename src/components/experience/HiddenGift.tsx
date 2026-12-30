@@ -502,13 +502,15 @@ export function HiddenGiftFlag({ inCloseUp }: HiddenGiftFlagProps) {
 
   const scratchColor = useMemo(() => new THREE.Color(), []);
   const scratchEmissive = useMemo(() => new THREE.Color(), []);
+  const flagWorldPos = useMemo(() => new THREE.Vector3(...TOWER_FLAG_POLE_WORLD), []);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ camera, clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
 
-    // Subtle continuous waving fabric animation
-    if (flagRef.current && basePosRef.current) {
+    // Only deform & upload flag vertex buffer when close enough for the wave to be perceptible
+    const distSq = camera.position.distanceToSquared(flagWorldPos);
+    if (flagRef.current && basePosRef.current && (inCloseUp || distSq < 460 * 460)) {
       const pos = flagRef.current.geometry.attributes.position as THREE.BufferAttribute;
       const base = basePosRef.current;
       for (let i = 0; i < pos.count; i++) {
