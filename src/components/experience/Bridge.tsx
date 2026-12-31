@@ -83,15 +83,15 @@ export function Bridge() {
         mats.forEach((mat) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
             if (mat.name.includes('Granit')) {
-              mat.envMapIntensity = 0.85;
-              mat.roughness = 0.92;
+              mat.envMapIntensity = 1.02;
+              mat.roughness = 0.9;
               mat.metalness = 0.04;
               mat.color.set('#dfd1be');
             } else {
               // Painted Brooklyn Bridge Tan steel + suspension cables (original color preserved)
-              mat.envMapIntensity = 1.1;
-              mat.roughness = 0.62;
-              mat.metalness = 0.34;
+              mat.envMapIntensity = 1.24;
+              mat.roughness = 0.58;
+              mat.metalness = 0.36;
               mat.color.set('#d9c2a6');
             }
             mat.needsUpdate = true;
@@ -286,9 +286,9 @@ export function Bridge() {
     () =>
       new THREE.MeshStandardMaterial({
         color: '#bfa88d',
-        roughness: 0.62,
-        metalness: 0.38,
-        envMapIntensity: 1.05,
+        roughness: 0.58,
+        metalness: 0.4,
+        envMapIntensity: 1.22,
       }),
     []
   );
@@ -297,9 +297,9 @@ export function Bridge() {
     () =>
       new THREE.MeshStandardMaterial({
         color: '#b7a188',
-        roughness: 0.56,
-        metalness: 0.45,
-        envMapIntensity: 1.15,
+        roughness: 0.52,
+        metalness: 0.48,
+        envMapIntensity: 1.32,
       }),
     []
   );

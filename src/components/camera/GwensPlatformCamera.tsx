@@ -2,7 +2,11 @@ import { MutableRefObject, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import * as THREE from 'three';
-import { GWENS_PLATFORM_ID, GWENS_PLATFORM_POV as POV } from './gwensPlatformConfig';
+import {
+  GWENS_PLATFORM_ID,
+  GWENS_PLATFORM_POV as POV,
+  GWENS_ROADWAY_BOUNDS as B,
+} from './gwensPlatformConfig';
 
 export interface GwenMoveInput {
   forward: number; // +1 forward, -1 backward
@@ -221,14 +225,14 @@ export function GwensPlatformCamera({
   useEffect(() => {
     if (lastTransitionRef.current === transitionSignal) return;
     lastTransitionRef.current = transitionSignal;
-    flyToInitialPov(2.2, POV.transitionArcHeight);
+    flyToInitialPov(isMobile ? 2.0 : 2.2, POV.transitionArcHeight);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transitionSignal]);
 
   useEffect(() => {
     if (resetSignal === lastResetRef.current) return;
     lastResetRef.current = resetSignal;
-    flyToInitialPov(1.15, 0.35);
+    flyToInitialPov(isMobile ? 0.95 : 1.15, 0.35);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetSignal]);
 
@@ -254,20 +258,25 @@ export function GwensPlatformCamera({
           e.clientX - ptrDownPosRef.current.x,
           e.clientY - ptrDownPosRef.current.y
         );
-        // Click vs drag deadzone (> 4 px): plain clicks never interrupt or jump camera
-        if (totalMoved < 4) return;
+        // Tighter touch threshold with clean anchor reset prevents initial snap jumps on phones
+        const dragThreshold = e.pointerType === 'touch' ? 2 : 4;
+        if (totalMoved < dragThreshold) return;
         isDraggingRef.current = true;
+        if (e.pointerType === 'touch') {
+          lastPtrRef.current = { x: e.clientX, y: e.clientY };
+        }
         cancelTween();
         onManualInterrupt?.();
         onUserInteract?.();
+        if (e.pointerType === 'touch') return;
       }
 
       const dx = e.clientX - lastPtrRef.current.x;
       const dy = e.clientY - lastPtrRef.current.y;
       lastPtrRef.current = { x: e.clientX, y: e.clientY };
 
-      // Preserve exact desktop mouse sensitivity (0.0026); responsive 1-thumb sweep on mobile touch
-      const sensitivity = e.pointerType === 'touch' ? 0.0042 : 0.0026;
+      // Preserve exact desktop mouse sensitivity (0.0026); crisp responsive 1-thumb sweep on mobile touch
+      const sensitivity = e.pointerType === 'touch' ? 0.0054 : 0.0026;
       desiredYawRef.current -= dx * sensitivity;
       desiredPitchRef.current = THREE.MathUtils.clamp(
         desiredPitchRef.current - dy * sensitivity,
@@ -405,7 +414,7 @@ export function GwensPlatformCamera({
 
   useFrame((_, rawDelta) => {
     const cam = camera as THREE.PerspectiveCamera;
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(rawDelta, isMobile ? 0.066 : 0.05);
 
     // Frame-locked mobile arrival transition (smootherstep arc + slerp rotation)
     if (mobFlightRef.current.active) {
@@ -464,8 +473,14 @@ export function GwensPlatformCamera({
       targetVelZ = (_fwd.z * nFwd + _right.z * nRight) * walkSpeed;
     }
 
-    // Crisp velocity acceleration (16) and smooth natural deceleration (11.5) — zero rubbery lag
-    const velLambda = inputMag > 0.01 ? 16.0 : 11.5;
+    // Crisp velocity acceleration & deceleration — immediate mobile response with zero mushy lag
+    const velLambda = isMobile
+      ? inputMag > 0.01
+        ? 28.0
+        : 18.0
+      : inputMag > 0.01
+        ? 16.0
+        : 11.5;
     velXRef.current = THREE.MathUtils.damp(velXRef.current, targetVelX, velLambda, dt);
     velZRef.current = THREE.MathUtils.damp(velZRef.current, targetVelZ, velLambda, dt);
     if (Math.abs(velXRef.current) < 0.002 && inputMag < 0.01) velXRef.current = 0;
@@ -474,18 +489,17 @@ export function GwensPlatformCamera({
     const prevOffX = currentOffXRef.current;
     const prevOffZ = currentOffZRef.current;
 
+    // Mobile enjoys the full shore-to-shore open promenade; desktop keeps exact original bounds
+    const minXBound = isMobile ? B.xWest + 24 : POV.minLongitudinalX;
+    const maxXBound = isMobile ? B.xEast - 24 : POV.maxLongitudinalX;
     const nextWorldX = POV.position[0] + currentOffXRef.current + velXRef.current * dt;
-    const clampedWorldX = THREE.MathUtils.clamp(
-      nextWorldX,
-      POV.minLongitudinalX,
-      POV.maxLongitudinalX
-    );
+    const clampedWorldX = THREE.MathUtils.clamp(nextWorldX, minXBound, maxXBound);
     if (clampedWorldX !== nextWorldX) velXRef.current = 0;
 
     const nextOffZ = currentOffZRef.current + velZRef.current * dt;
-    // Mobile enjoys the full open safe promenade width (383.40..390.25); desktop keeps exact ±5.1 ft untouched
-    const minZBound = isMobile ? 383.4 : POV.minSafeZ;
-    const maxZBound = isMobile ? 390.25 : POV.maxSafeZ;
+    // Mobile enjoys the full open safe promenade width synced to GWENS_ROADWAY_BOUNDS; desktop keeps exact ±5.1 ft untouched
+    const minZBound = isMobile ? B.zPromenadeRiver + 1.0 : POV.minSafeZ;
+    const maxZBound = isMobile ? B.zRoadRiver - 0.9 : POV.maxSafeZ;
     const clampedWorldZ = isMobile
       ? THREE.MathUtils.clamp(POV.position[2] + nextOffZ, minZBound, maxZBound)
       : THREE.MathUtils.clamp(
@@ -507,10 +521,14 @@ export function GwensPlatformCamera({
     desiredOffXRef.current = currentOffXRef.current;
     desiredOffZRef.current = currentOffZRef.current;
 
-    currentYawRef.current = THREE.MathUtils.damp(currentYawRef.current, desiredYawRef.current, 12.0, dt);
-    currentPitchRef.current = THREE.MathUtils.damp(currentPitchRef.current, desiredPitchRef.current, 12.0, dt);
+    // Mobile uses high-responsiveness look follow (34) so camera tracks thumb 1:1 without rubber-band lag;
+    // desktop preserves exact original cinema damp (12.0).
+    const lookLambda = isMobile ? 34.0 : 12.0;
+    currentYawRef.current = THREE.MathUtils.damp(currentYawRef.current, desiredYawRef.current, lookLambda, dt);
+    currentPitchRef.current = THREE.MathUtils.damp(currentPitchRef.current, desiredPitchRef.current, lookLambda, dt);
 
     // Subtle human-like walking bob ONLY while actually moving across the promenade
+    // (reduced amplitude on mobile prevents perceived micro-shake on handheld screens)
     const actualStepSpeed =
       dt > 1e-4 ? Math.hypot(currentOffXRef.current - prevOffX, currentOffZRef.current - prevOffZ) / dt : 0;
     const isActuallyMoving = actualStepSpeed > 0.08;
@@ -522,8 +540,9 @@ export function GwensPlatformCamera({
       walkPhaseRef.current += dt * strideFreq;
     }
 
-    const bobAmpY = (isFastWalk ? 0.05 : 0.034) * bobBlendRef.current;
-    const bobAmpSway = (isFastWalk ? 0.018 : 0.012) * bobBlendRef.current;
+    const mobBobScale = isMobile ? 0.45 : 1.0;
+    const bobAmpY = (isFastWalk ? 0.05 : 0.034) * bobBlendRef.current * mobBobScale;
+    const bobAmpSway = (isFastWalk ? 0.018 : 0.012) * bobBlendRef.current * mobBobScale;
     const bobY = Math.sin(walkPhaseRef.current) * bobAmpY;
     const sway = Math.cos(walkPhaseRef.current * 0.5) * bobAmpSway;
 
@@ -539,7 +558,7 @@ export function GwensPlatformCamera({
     cam.quaternion.setFromEuler(_euler);
 
     if (Math.abs(cam.fov - desiredFovRef.current) > 0.01) {
-      cam.fov = THREE.MathUtils.damp(cam.fov, desiredFovRef.current, 5.4, dt);
+      cam.fov = THREE.MathUtils.damp(cam.fov, desiredFovRef.current, isMobile ? 12.0 : 5.4, dt);
       cam.updateProjectionMatrix();
     }
   });

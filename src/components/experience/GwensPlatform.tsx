@@ -518,17 +518,18 @@ export function GwensPlatform() {
       lampGlobes.push(dummy.matrix.clone());
     }
 
-    // 7. Slim, low waterfront pedestrian safety posts along the promenade/roadway curb edge (z = 390.95)
+    // 7. Slim, low waterfront pedestrian safety posts along the promenade/roadway curb edge
+    const safetyPostZ = B.zRoadRiver - 0.55;
     for (let x = -420; x <= 440; x += 15) {
       if (Math.abs(((x - B.columnStartX) % B.columnStepX + B.columnStepX) % B.columnStepX) < 2) continue;
-      dummy.position.set(x, B.deckY + 0.42, 390.95);
+      dummy.position.set(x, B.deckY + 0.42, safetyPostZ);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(0.14, 0.84, 0.14);
       dummy.updateMatrix();
       safetyPosts.push(dummy.matrix.clone());
 
       // Subtle bronze reflective collar band near top of each post
-      dummy.position.set(x, B.deckY + 0.72, 390.95);
+      dummy.position.set(x, B.deckY + 0.72, safetyPostZ);
       dummy.scale.set(0.155, 0.08, 0.155);
       dummy.updateMatrix();
       safetyCollars.push(dummy.matrix.clone());
@@ -774,10 +775,10 @@ export function GwensPlatform() {
         <boxGeometry args={[spanLen, 0.18, 0.66]} />
       </mesh>
       {/* Subtle bike/buffer white stripes separating walkway from covered roadway */}
-      <mesh position={[spanMidX, B.deckY + 0.016, 389.9]} material={mats.lineWhite}>
+      <mesh position={[spanMidX, B.deckY + 0.016, B.zRoadRiver - 1.6]} material={mats.lineWhite}>
         <boxGeometry args={[spanLen - 12, 0.03, 0.16]} />
       </mesh>
-      <mesh position={[spanMidX, B.deckY + 0.016, 390.7]} material={mats.lineWhite}>
+      <mesh position={[spanMidX, B.deckY + 0.016, B.zRoadRiver - 0.8]} material={mats.lineWhite}>
         <boxGeometry args={[spanLen - 12, 0.03, 0.18]} />
       </mesh>
       {/* Low protective concrete curb dividing promenade from covered vehicle lanes */}

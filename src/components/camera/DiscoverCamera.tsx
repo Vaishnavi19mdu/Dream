@@ -6,6 +6,7 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import { BRIDGE_EXCLUSION_BOXES } from '../../utils/sceneConstants';
 import { getDiscoverPreset } from './cameraConfig';
+import { GWENS_ROADWAY_BOUNDS } from './gwensPlatformConfig';
 import { getViewpointById } from './ViewpointConfig';
 
 interface DiscoverCameraProps {
@@ -35,6 +36,7 @@ const _cp1 = new THREE.Vector3();
 const _cp2 = new THREE.Vector3();
 const _startQuat = new THREE.Quaternion();
 const _endQuat = new THREE.Quaternion();
+const _arcQuat = new THREE.Quaternion();
 const _lookMat = new THREE.Matrix4();
 const _upVec = new THREE.Vector3(0, 1, 0);
 
@@ -212,14 +214,18 @@ export function DiscoverCamera({
       _endQuat.setFromRotationMatrix(_lookMat);
       // When launching from under Gwen's promenade roof toward a +Z viewpoint, step cleanly out
       // over the open East River (-Z) first and soar high above the 18.45 m viaduct fascia.
+      const clearZ = GWENS_ROADWAY_BOUNDS.zPromenadeRiver - 56;
       const useCubic =
-        _startPos.z >= 380 && _startPos.z <= 391.5 && _startPos.y < 16.5 && _endPos.z > 391.5;
+        _startPos.z >= GWENS_ROADWAY_BOUNDS.zPromenadeRiver - 2 &&
+        _startPos.z <= GWENS_ROADWAY_BOUNDS.zRoadRiver &&
+        _startPos.y < 16.5 &&
+        _endPos.z > GWENS_ROADWAY_BOUNDS.zRoadRiver;
       if (useCubic) {
-        _cp1.set(THREE.MathUtils.lerp(_startPos.x, _endPos.x, 0.12), _startPos.y + 3, 326);
+        _cp1.set(THREE.MathUtils.lerp(_startPos.x, _endPos.x, 0.12), _startPos.y + 3, clearZ);
         _cp2.set(
           THREE.MathUtils.lerp(_startPos.x, _endPos.x, 0.55),
           Math.max(_endPos.y, 120) + 45,
-          THREE.MathUtils.lerp(326, _endPos.z, 0.45)
+          THREE.MathUtils.lerp(clearZ, _endPos.z, 0.45)
         );
       }
       controls.enabled = false;
@@ -280,7 +286,7 @@ export function DiscoverCamera({
         activeViewpoint.target,
         activeViewpoint.fov,
         activeViewpoint.transitionArcHeight ?? 48,
-        2.25,
+        isMobile ? 2.05 : 2.25,
         activeViewpoint.id
       );
     } else {
@@ -289,7 +295,7 @@ export function DiscoverCamera({
         discoverPreset.target,
         discoverPreset.fov,
         42,
-        1.95,
+        isMobile ? 1.75 : 1.95,
         null
       );
     }
@@ -369,8 +375,8 @@ export function DiscoverCamera({
         const nextDist = getTouchDistance(e.targetTouches);
         const diff = pinchDistRef.current - nextDist;
         pinchDistRef.current = nextDist;
-        // Scale touch delta gently for smooth responsive pinch zoom
-        applyZoomStep(THREE.MathUtils.clamp(diff / 55, -1.6, 1.6));
+        // More responsive pinch sensitivity on mobile; desktop unchanged
+        applyZoomStep(THREE.MathUtils.clamp(diff / (isMobile ? 40 : 55), -1.8, 1.8));
       }
     };
 
@@ -380,11 +386,37 @@ export function DiscoverCamera({
       }
     };
 
+    // Mobile: allow an intentional single-finger swipe to immediately interrupt an active Auto Tour flight
+    let flightTapStart: { x: number; y: number } | null = null;
+    const handleFlightPtrDown = (e: PointerEvent) => {
+      if (isMobile && mobFlightRef.current.active && e.pointerType === 'touch') {
+        flightTapStart = { x: e.clientX, y: e.clientY };
+      }
+    };
+    const handleFlightPtrMove = (e: PointerEvent) => {
+      if (flightTapStart && mobFlightRef.current.active) {
+        if (Math.hypot(e.clientX - flightTapStart.x, e.clientY - flightTapStart.y) > 8) {
+          flightTapStart = null;
+          cancelTween();
+          syncZoomTargetsToCurrent();
+          onManualInterrupt?.();
+          onUserInteract?.();
+        }
+      }
+    };
+    const handleFlightPtrUp = () => {
+      flightTapStart = null;
+    };
+
     dom.addEventListener('wheel', handleWheel, { passive: false });
     dom.addEventListener('touchstart', handleTouchStart, { passive: true });
     dom.addEventListener('touchmove', handleTouchMove, { passive: true });
     dom.addEventListener('touchend', handleTouchEnd, { passive: true });
     dom.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+    dom.addEventListener('pointerdown', handleFlightPtrDown, { passive: true });
+    window.addEventListener('pointermove', handleFlightPtrMove, { passive: true });
+    window.addEventListener('pointerup', handleFlightPtrUp, { passive: true });
+    window.addEventListener('pointercancel', handleFlightPtrUp, { passive: true });
 
     return () => {
       dom.removeEventListener('wheel', handleWheel);
@@ -392,8 +424,12 @@ export function DiscoverCamera({
       dom.removeEventListener('touchmove', handleTouchMove);
       dom.removeEventListener('touchend', handleTouchEnd);
       dom.removeEventListener('touchcancel', handleTouchEnd);
+      dom.removeEventListener('pointerdown', handleFlightPtrDown);
+      window.removeEventListener('pointermove', handleFlightPtrMove);
+      window.removeEventListener('pointerup', handleFlightPtrUp);
+      window.removeEventListener('pointercancel', handleFlightPtrUp);
     };
-  }, [gl, camera, paused, controlStyle, minDistance, maxDistance, minFov, maxFov, onUserInteract, onManualInterrupt]);
+  }, [gl, camera, paused, isMobile, controlStyle, minDistance, maxDistance, minFov, maxFov, onUserInteract, onManualInterrupt]);
 
   useEffect(() => {
     return () => cancelTween();
@@ -405,9 +441,9 @@ export function DiscoverCamera({
     const cam = camera as THREE.PerspectiveCamera;
     if (!controls || paused) return;
 
-    const dt = Math.min(rawDelta, 0.05);
+    const dt = Math.min(rawDelta, isMobile ? 0.066 : 0.05);
 
-    // Frame-locked mobile cinematic camera flight (smooth Bezier arc + quaternion slerp)
+    // Frame-locked mobile cinematic camera flight (smooth Bezier arc + tracking lookAt blended to endQuat)
     if (mobFlightRef.current.active) {
       const f = mobFlightRef.current;
       f.elapsed += dt;
@@ -428,8 +464,13 @@ export function DiscoverCamera({
         _bezierB.lerpVectors(_midPos, _endPos, eased);
         cam.position.lerpVectors(_bezierA, _bezierB, eased);
       }
-      cam.quaternion.slerpQuaternions(_startQuat, _endQuat, eased);
       controls.target.lerpVectors(_startTarget, _endTarget, eased);
+      // Blend live tracking lookAt with quaternion slerp so horizon & focal subject flow naturally
+      _lookMat.lookAt(cam.position, controls.target, _upVec);
+      _arcQuat.setFromRotationMatrix(_lookMat);
+      cam.quaternion.slerpQuaternions(_startQuat, _endQuat, eased);
+      const trackWeight = Math.sin(eased * Math.PI) * 0.42;
+      cam.quaternion.slerp(_arcQuat, trackWeight);
 
       const nextFov = THREE.MathUtils.lerp(f.startFov, f.endFov, eased);
       if (Math.abs(cam.fov - nextFov) > 0.005) {
@@ -453,14 +494,15 @@ export function DiscoverCamera({
 
     if (isTransitioningRef.current) return;
 
+    const zoomLambda = isMobile ? 10.5 : controlStyle === 'perch' ? 4.85 : 4.7;
     if (controlStyle === 'perch') {
       // Smooth cinema-lens FOV zoom while pivoting above rooftop/tower
       if (Math.abs(cam.fov - desiredFovRef.current) > 0.01) {
-        cam.fov = THREE.MathUtils.damp(cam.fov, desiredFovRef.current, 4.85, dt);
+        cam.fov = THREE.MathUtils.damp(cam.fov, desiredFovRef.current, zoomLambda, dt);
         cam.updateProjectionMatrix();
       }
     } else {
-      // Smooth orbit dolly distance interpolation (~13% smoother acceleration & settle)
+      // Smooth orbit dolly distance interpolation
       const currentDist = cam.position.distanceTo(controls.target);
       if (desiredDistanceRef.current <= 0) {
         desiredDistanceRef.current = currentDist;
@@ -471,7 +513,7 @@ export function DiscoverCamera({
         maxDistance
       );
       if (Math.abs(currentDist - clampedTarget) > 0.08) {
-        const nextDist = THREE.MathUtils.damp(currentDist, clampedTarget, 4.7, dt);
+        const nextDist = THREE.MathUtils.damp(currentDist, clampedTarget, zoomLambda, dt);
         _dir.subVectors(cam.position, controls.target);
         if (_dir.lengthSq() > 1e-6) {
           _dir.normalize().multiplyScalar(nextDist);
@@ -500,8 +542,10 @@ export function DiscoverCamera({
       makeDefault
       enabled={!paused}
       enableDamping
-      dampingFactor={0.045}
-      rotateSpeed={controlStyle === 'perch' ? -0.35 : 0.49}
+      dampingFactor={isMobile ? 0.14 : 0.045}
+      rotateSpeed={
+        controlStyle === 'perch' ? (isMobile ? -0.58 : -0.35) : isMobile ? 0.72 : 0.49
+      }
       enableZoom={false}
       enablePan={false}
       minDistance={minDistance}

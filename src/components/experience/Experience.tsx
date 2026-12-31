@@ -46,16 +46,15 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 }
 
 /**
- * Mobile-only anisotropic texture sharpening (keeps desktop 100% untouched).
- * Raises grazing-angle texture sharpness on high-DPI phones so distant skyscraper windows,
- * brick facades, bridge metalwork, and promenade paving remain crisp instead of smearing.
+ * Grazing-angle anisotropic texture sharpening for both mobile (8×) and laptop/desktop (up to 16×)
+ * so distant skyscraper windows, brick facades, bridge metalwork, and promenade joints stay crisp.
  */
-function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
+function TextureSharpness({ isMobile }: { isMobile: boolean }) {
   const { gl, scene } = useThree();
 
   useEffect(() => {
-    if (!enabled) return;
-    const targetAniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    const cap = isMobile ? 8 : 16;
+    const targetAniso = Math.min(cap, gl.capabilities.getMaxAnisotropy());
     if (targetAniso <= 4) return;
     const updated = new Set<THREE.Texture>();
 
@@ -82,7 +81,7 @@ function MobileTextureSharpness({ enabled }: { enabled: boolean }) {
     // Apply once more after GLB Suspense children mount (deduplicated via Set — zero re-uploads)
     const t = window.setTimeout(apply, 1400);
     return () => window.clearTimeout(t);
-  }, [enabled, gl, scene]);
+  }, [isMobile, gl, scene]);
 
   return null;
 }
@@ -172,7 +171,7 @@ export function Experience({
           <ReadySignal onReady={onReady} />
         </Suspense>
 
-        <MobileTextureSharpness enabled={isMobile} />
+        <TextureSharpness isMobile={isMobile} />
 
         <ViewpointManager
           activeViewpointId={activeViewpointId}

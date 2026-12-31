@@ -6,7 +6,7 @@ interface GwensMobilePadProps {
   onInteract: () => void;
 }
 
-const DEADZONE = 0.04;
+const DEADZONE = 0.025;
 
 /**
  * Game-style floating circular analog virtual joystick displayed exclusively on mobile/touch
@@ -23,6 +23,7 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
   const thumbRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
   const interactedRef = useRef(false);
+  const cachedRectRef = useRef<{ cx: number; cy: number; maxRadius: number } | null>(null);
 
   const setActiveVisual = useCallback((active: boolean) => {
     rootRef.current?.classList.toggle('is-active', active);
@@ -37,6 +38,7 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
   const resetStick = useCallback(() => {
     pointerIdRef.current = null;
     interactedRef.current = false;
+    cachedRectRef.current = null;
     moveInputRef.current.forward = 0;
     moveInputRef.current.right = 0;
     setThumbTransform(0, 0);
@@ -45,12 +47,19 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
 
   const updateFromClientPos = useCallback(
     (clientX: number, clientY: number) => {
-      const el = baseRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const centerX = rect.left + rect.width * 0.5;
-      const centerY = rect.top + rect.height * 0.5;
-      const maxRadius = rect.width * 0.36;
+      let metrics = cachedRectRef.current;
+      if (!metrics) {
+        const el = baseRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        metrics = {
+          cx: rect.left + rect.width * 0.5,
+          cy: rect.top + rect.height * 0.5,
+          maxRadius: rect.width * 0.36,
+        };
+        cachedRectRef.current = metrics;
+      }
+      const { cx: centerX, cy: centerY, maxRadius } = metrics;
 
       let dx = clientX - centerX;
       let dy = clientY - centerY;
@@ -111,6 +120,12 @@ export function GwensMobilePad({ moveInputRef, onInteract }: GwensMobilePadProps
     } catch {
       // Synthetic events without an active pointer may skip capture safely
     }
+    const rect = e.currentTarget.getBoundingClientRect();
+    cachedRectRef.current = {
+      cx: rect.left + rect.width * 0.5,
+      cy: rect.top + rect.height * 0.5,
+      maxRadius: rect.width * 0.36,
+    };
     setActiveVisual(true);
     updateFromClientPos(e.clientX, e.clientY);
   };

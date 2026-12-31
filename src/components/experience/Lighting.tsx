@@ -18,10 +18,10 @@ export function Lighting({ isMobile = false }: LightingProps) {
 
   return (
     <group name="lighting">
-      {/* Refined soft golden-peach directional sunlight — warm bridge highlights without amber wash */}
+      {/* Refined soft golden-peach directional sunlight — slightly crisper shadow relief on laptop */}
       <directionalLight
         position={keyLightPos}
-        intensity={2.35}
+        intensity={isMobile ? 2.35 : 2.48}
         color="#f6d5bc"
         castShadow
         shadow-mapSize-width={shadowSize}
@@ -32,8 +32,8 @@ export function Lighting({ isMobile = false }: LightingProps) {
         shadow-camera-right={640}
         shadow-camera-top={260}
         shadow-camera-bottom={-140}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.65}
+        shadow-bias={isMobile ? -0.0004 : -0.00028}
+        shadow-normalBias={isMobile ? 0.65 : 0.5}
       />
 
       {/* Cool pre-blue-hour slate fill sculpting Gothic stone arches & balancing warm sunlight */}

@@ -192,12 +192,12 @@ function buildLetterAnchorCloud(
       const perpX = -tan.y;
       const perpY = tan.x;
 
-      // Delicate woven width keeps letters translucent and merged inside the cable network
+      // Delicate woven width tightened slightly so individual letterforms read crisply while remaining organic
       for (let side = 0; side < 2; side++) {
-        const radial = (rand() - 0.5) * 0.145;
-        const along = (rand() - 0.5) * 0.025;
+        const radial = (rand() - 0.5) * 0.118;
+        const along = (rand() - 0.5) * 0.022;
         const u = THREE.MathUtils.clamp(p.x + perpX * radial + along, 0.0, 1.0);
-        const v = THREE.MathUtils.clamp(p.y + perpY * radial + (rand() - 0.5) * 0.02, 0.0, 1.0);
+        const v = THREE.MathUtils.clamp(p.y + perpY * radial + (rand() - 0.5) * 0.018, 0.0, 1.0);
         // Subtle 3D layering nestled between the outer cable and vertical suspenders
         const depth = (rand() - 0.5) * 1.1 - (side === 1 ? 0.55 : 0.0);
         pts.push(mapToCableEnvelope(letter, u, v, depth));
@@ -257,7 +257,7 @@ export function DreamInstallation() {
         addLineSegment(targetLines, mid, b);
         if (withTube) {
           const curve = new THREE.CatmullRomCurve3([a, mid, b]);
-          const geo = new THREE.TubeGeometry(curve, 5, tubeRadius, 3, false);
+          const geo = new THREE.TubeGeometry(curve, 5, tubeRadius, 4, false);
           if (materialPick < 0.48) ivoryTubes.push(geo);
           else if (materialPick < 0.82) goldTubes.push(geo);
           else bronzeTubes.push(geo);
@@ -266,7 +266,7 @@ export function DreamInstallation() {
         addLineSegment(targetLines, a, b);
         if (withTube) {
           const curve = new THREE.LineCurve3(a, b);
-          const geo = new THREE.TubeGeometry(curve, 1, tubeRadius, 3, false);
+          const geo = new THREE.TubeGeometry(curve, 1, tubeRadius, 4, false);
           if (materialPick < 0.48) ivoryTubes.push(geo);
           else if (materialPick < 0.82) goldTubes.push(geo);
           else bronzeTubes.push(geo);
@@ -293,7 +293,7 @@ export function DreamInstallation() {
           const b = pts[j];
           const d = a.distanceTo(b);
           if (d > 0.45 && d < 3.6) {
-            pushStrand(a, b, rand(), rand() < 0.2, 0.036 + rand() * 0.028, d * 0.018);
+            pushStrand(a, b, rand(), rand() < 0.42, 0.044 + rand() * 0.028, d * 0.018);
             linked++;
           }
         }
@@ -394,50 +394,52 @@ export function DreamInstallation() {
   }, []);
 
   const materials = useMemo(() => {
-    // Subtle translucent warm ivory, golden & shadowed bronze — discovered within the cables
+    // Refined warm ivory, champagne gold & shadowed bronze — crisper strand legibility without changing palette
     const ivoryLine = new THREE.LineBasicMaterial({
-      color: '#eee6d4',
+      color: '#f2ead9',
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.7,
     });
     const goldLine = new THREE.LineBasicMaterial({
-      color: '#d9b979',
+      color: '#e0bf7e',
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.72,
     });
     const bronzeLine = new THREE.LineBasicMaterial({
-      color: '#8e6b48',
+      color: '#96704c',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.6,
     });
 
     const ivoryTube = new THREE.MeshStandardMaterial({
-      color: '#ece4d2',
-      emissive: new THREE.Color('#c8b694'),
-      emissiveIntensity: 0.08,
-      metalness: 0.88,
-      roughness: 0.24,
+      color: '#f0e8d7',
+      emissive: new THREE.Color('#d2be98'),
+      emissiveIntensity: 0.22,
+      metalness: 0.82,
+      roughness: 0.2,
       transparent: true,
-      opacity: 0.78,
-      envMapIntensity: 1.4,
+      opacity: 0.9,
+      envMapIntensity: 1.75,
     });
     const goldTube = new THREE.MeshStandardMaterial({
-      color: '#dcb972',
-      emissive: new THREE.Color('#9c7235'),
-      emissiveIntensity: 0.1,
-      metalness: 0.9,
-      roughness: 0.26,
+      color: '#e2bf76',
+      emissive: new THREE.Color('#a87c3a'),
+      emissiveIntensity: 0.24,
+      metalness: 0.84,
+      roughness: 0.22,
       transparent: true,
-      opacity: 0.76,
-      envMapIntensity: 1.45,
+      opacity: 0.88,
+      envMapIntensity: 1.8,
     });
     const bronzeTube = new THREE.MeshStandardMaterial({
-      color: '#876240',
-      metalness: 0.85,
-      roughness: 0.36,
+      color: '#946b45',
+      emissive: new THREE.Color('#6a4a2c'),
+      emissiveIntensity: 0.08,
+      metalness: 0.8,
+      roughness: 0.3,
       transparent: true,
-      opacity: 0.68,
-      envMapIntensity: 1.2,
+      opacity: 0.82,
+      envMapIntensity: 1.45,
     });
 
     return { ivoryLine, goldLine, bronzeLine, ivoryTube, goldTube, bronzeTube };
