@@ -7,6 +7,7 @@ import { MutableRefObject } from 'react';
 interface CameraControlsProps {
   mode: CameraMode;
   isPortrait: boolean;
+  isMobile?: boolean;
   activeViewpointId: string | null;
   transitionSignal: number;
   resetSignal: number;
@@ -24,6 +25,7 @@ interface CameraControlsProps {
  */
 export function CameraControls({
   isPortrait,
+  isMobile = false,
   activeViewpointId,
   transitionSignal,
   resetSignal,
@@ -39,6 +41,7 @@ export function CameraControls({
     <>
       <DiscoverCamera
         isPortrait={isPortrait}
+        isMobile={isMobile}
         activeViewpointId={isGwen ? null : activeViewpointId}
         transitionSignal={transitionSignal}
         resetSignal={resetSignal}
@@ -49,6 +52,7 @@ export function CameraControls({
       />
       {isGwen && (
         <GwensPlatformCamera
+          isMobile={isMobile}
           transitionSignal={transitionSignal}
           resetSignal={gwenResetSignal}
           instantOnMount={transitionSignal === 0}

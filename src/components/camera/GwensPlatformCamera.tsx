@@ -10,6 +10,7 @@ export interface GwenMoveInput {
 }
 
 interface GwensPlatformCameraProps {
+  isMobile?: boolean;
   transitionSignal: number;
   resetSignal: number;
   instantOnMount?: boolean;
@@ -54,6 +55,7 @@ function normalizeWheelDelta(e: WheelEvent): number {
  * - Tightened, silky optical FOV zoom completely decoupled from walking controls.
  */
 export function GwensPlatformCamera({
+  isMobile = false,
   transitionSignal,
   resetSignal,
   instantOnMount = false,
@@ -65,6 +67,13 @@ export function GwensPlatformCamera({
   const { camera, gl } = useThree();
   const tweenRef = useRef<gsap.core.Tween | null>(null);
   const isTransitioningRef = useRef(!instantOnMount);
+  // Frame-locked R3F arrival flight used exclusively on mobile (zero dual-rAF stutter)
+  const mobFlightRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    duration: number;
+    startFov: number;
+  }>({ active: false, elapsed: 0, duration: 2.2, startFov: POV.fov });
   const mountedRef = useRef(false);
   const lastTransitionRef = useRef<number>(instantOnMount ? transitionSignal : -1);
   const lastResetRef = useRef(resetSignal);
@@ -109,6 +118,7 @@ export function GwensPlatformCamera({
       tweenRef.current.kill();
       tweenRef.current = null;
     }
+    mobFlightRef.current.active = false;
     isTransitioningRef.current = false;
   };
 
@@ -165,6 +175,16 @@ export function GwensPlatformCamera({
     desiredFovRef.current = POV.fov;
     walkPhaseRef.current = 0;
     bobBlendRef.current = 0;
+
+    if (isMobile) {
+      mobFlightRef.current = {
+        active: true,
+        elapsed: 0,
+        duration,
+        startFov,
+      };
+      return;
+    }
 
     const state = { t: 0 };
     tweenRef.current = gsap.to(state, {
@@ -384,9 +404,38 @@ export function GwensPlatformCamera({
   }, [gl, moveInputRef, onUserInteract, onManualInterrupt]);
 
   useFrame((_, rawDelta) => {
-    if (isTransitioningRef.current) return;
     const cam = camera as THREE.PerspectiveCamera;
     const dt = Math.min(rawDelta, 0.05);
+
+    // Frame-locked mobile arrival transition (smootherstep arc + slerp rotation)
+    if (mobFlightRef.current.active) {
+      const f = mobFlightRef.current;
+      f.elapsed += dt;
+      const u = Math.min(1, f.elapsed / f.duration);
+      const eased = u * u * u * (u * (u * 6 - 15) + 10);
+
+      _bezierA.lerpVectors(_startPos, _midPos, eased);
+      _bezierB.lerpVectors(_midPos, _endPos, eased);
+      cam.position.lerpVectors(_bezierA, _bezierB, eased);
+      cam.quaternion.slerpQuaternions(_startQuat, _endQuat, eased);
+
+      const nextFov = THREE.MathUtils.lerp(f.startFov, POV.fov, eased);
+      if (Math.abs(cam.fov - nextFov) > 0.005) {
+        cam.fov = nextFov;
+        cam.updateProjectionMatrix();
+      }
+
+      if (u >= 1) {
+        f.active = false;
+        isTransitioningRef.current = false;
+        cam.position.copy(_endPos);
+        cam.quaternion.copy(_endQuat);
+        onTransitionComplete?.(GWENS_PLATFORM_ID);
+      }
+      return;
+    }
+
+    if (isTransitioningRef.current) return;
 
     const kFwd = (keysRef.current.up ? 1 : 0) - (keysRef.current.down ? 1 : 0);
     const kRight = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
@@ -434,16 +483,21 @@ export function GwensPlatformCamera({
     if (clampedWorldX !== nextWorldX) velXRef.current = 0;
 
     const nextOffZ = currentOffZRef.current + velZRef.current * dt;
-    const clampedLat = THREE.MathUtils.clamp(
-      nextOffZ,
-      -POV.maxLateralOffsetMeters,
-      POV.maxLateralOffsetMeters
-    );
-    const clampedWorldZ = THREE.MathUtils.clamp(
-      POV.position[2] + clampedLat,
-      POV.minSafeZ,
-      POV.maxSafeZ
-    );
+    // Mobile enjoys the full open safe promenade width (383.40..390.25); desktop keeps exact ±5.1 ft untouched
+    const minZBound = isMobile ? 383.4 : POV.minSafeZ;
+    const maxZBound = isMobile ? 390.25 : POV.maxSafeZ;
+    const clampedWorldZ = isMobile
+      ? THREE.MathUtils.clamp(POV.position[2] + nextOffZ, minZBound, maxZBound)
+      : THREE.MathUtils.clamp(
+          POV.position[2] +
+            THREE.MathUtils.clamp(
+              nextOffZ,
+              -POV.maxLateralOffsetMeters,
+              POV.maxLateralOffsetMeters
+            ),
+          minZBound,
+          maxZBound
+        );
     if (Math.abs(clampedWorldZ - (POV.position[2] + nextOffZ)) > 1e-4) {
       velZRef.current = 0;
     }

@@ -6,7 +6,7 @@ interface GwensMobilePadProps {
   onInteract: () => void;
 }
 
-const DEADZONE = 0.08;
+const DEADZONE = 0.04;
 
 /**
  * Game-style floating circular analog virtual joystick displayed exclusively on mobile/touch

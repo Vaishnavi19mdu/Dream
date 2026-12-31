@@ -10,6 +10,7 @@ import { getViewpointById } from './ViewpointConfig';
 
 interface DiscoverCameraProps {
   isPortrait: boolean;
+  isMobile?: boolean;
   activeViewpointId: string | null;
   transitionSignal: number;
   resetSignal: number;
@@ -28,6 +29,14 @@ const _startTarget = new THREE.Vector3();
 const _endTarget = new THREE.Vector3();
 const _bezierA = new THREE.Vector3();
 const _bezierB = new THREE.Vector3();
+const _bezierC = new THREE.Vector3();
+const _bezierD = new THREE.Vector3();
+const _cp1 = new THREE.Vector3();
+const _cp2 = new THREE.Vector3();
+const _startQuat = new THREE.Quaternion();
+const _endQuat = new THREE.Quaternion();
+const _lookMat = new THREE.Matrix4();
+const _upVec = new THREE.Vector3(0, 1, 0);
 
 /**
  * Pushes a camera position softly outside an axis-aligned exclusion box
@@ -77,6 +86,7 @@ function normalizeWheelDelta(e: WheelEvent): number {
 
 export function DiscoverCamera({
   isPortrait,
+  isMobile = false,
   activeViewpointId,
   transitionSignal,
   resetSignal,
@@ -88,6 +98,16 @@ export function DiscoverCamera({
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const tweenRef = useRef<gsap.core.Tween | null>(null);
   const isTransitioningRef = useRef(false);
+  // Frame-locked R3F transition state used exclusively on mobile (zero dual-rAF stutter)
+  const mobFlightRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    duration: number;
+    startFov: number;
+    endFov: number;
+    arrivedId: string | null;
+    useCubic: boolean;
+  }>({ active: false, elapsed: 0, duration: 2.25, startFov: 42, endFov: 42, arrivedId: null, useCubic: false });
   const initializedRef = useRef(false);
   const lastResetRef = useRef(resetSignal);
   const lastTransitionRef = useRef(transitionSignal);
@@ -114,6 +134,12 @@ export function DiscoverCamera({
     if (tweenRef.current) {
       tweenRef.current.kill();
       tweenRef.current = null;
+    }
+    if (mobFlightRef.current.active) {
+      mobFlightRef.current.active = false;
+      if (controlsRef.current && !paused) {
+        controlsRef.current.enabled = true;
+      }
     }
     isTransitioningRef.current = false;
   };
@@ -177,6 +203,37 @@ export function DiscoverCamera({
     _midPos.lerpVectors(_startPos, _endPos, 0.5);
     const flightDist = _startPos.distanceTo(_endPos);
     _midPos.y = Math.max(_startPos.y, _endPos.y) + Math.min(arcHeight, flightDist * 0.16);
+
+    // Mobile: drive transitions inside R3F's own useFrame loop with slerp orientation & disabled OrbitControls
+    // so zero residual damping or dual-rAF jitter occurs. Desktop keeps exact original GSAP flight unchanged.
+    if (isMobile) {
+      _startQuat.copy(cam.quaternion);
+      _lookMat.lookAt(_endPos, _endTarget, _upVec);
+      _endQuat.setFromRotationMatrix(_lookMat);
+      // When launching from under Gwen's promenade roof toward a +Z viewpoint, step cleanly out
+      // over the open East River (-Z) first and soar high above the 18.45 m viaduct fascia.
+      const useCubic =
+        _startPos.z >= 380 && _startPos.z <= 391.5 && _startPos.y < 16.5 && _endPos.z > 391.5;
+      if (useCubic) {
+        _cp1.set(THREE.MathUtils.lerp(_startPos.x, _endPos.x, 0.12), _startPos.y + 3, 326);
+        _cp2.set(
+          THREE.MathUtils.lerp(_startPos.x, _endPos.x, 0.55),
+          Math.max(_endPos.y, 120) + 45,
+          THREE.MathUtils.lerp(326, _endPos.z, 0.45)
+        );
+      }
+      controls.enabled = false;
+      mobFlightRef.current = {
+        active: true,
+        elapsed: 0,
+        duration,
+        startFov,
+        endFov: destFov,
+        arrivedId,
+        useCubic,
+      };
+      return;
+    }
 
     const state = { t: 0 };
     tweenRef.current = gsap.to(state, {
@@ -346,9 +403,55 @@ export function DiscoverCamera({
   useFrame((_, rawDelta) => {
     const controls = controlsRef.current;
     const cam = camera as THREE.PerspectiveCamera;
-    if (!controls || isTransitioningRef.current || paused) return;
+    if (!controls || paused) return;
 
     const dt = Math.min(rawDelta, 0.05);
+
+    // Frame-locked mobile cinematic camera flight (smooth Bezier arc + quaternion slerp)
+    if (mobFlightRef.current.active) {
+      const f = mobFlightRef.current;
+      f.elapsed += dt;
+      const u = Math.min(1, f.elapsed / f.duration);
+      // Smooth quintic smootherstep: graceful acceleration, steady cruise, velvety settle
+      const eased = u * u * u * (u * (u * 6 - 15) + 10);
+
+      if (f.useCubic) {
+        // Cubic Bezier (de Casteljau): clears Gwen's covered roof overhang with zero clipping
+        _bezierA.lerpVectors(_startPos, _cp1, eased);
+        _bezierB.lerpVectors(_cp1, _cp2, eased);
+        _bezierC.lerpVectors(_cp2, _endPos, eased);
+        _bezierD.lerpVectors(_bezierA, _bezierB, eased);
+        _bezierB.lerpVectors(_bezierB, _bezierC, eased);
+        cam.position.lerpVectors(_bezierD, _bezierB, eased);
+      } else {
+        _bezierA.lerpVectors(_startPos, _midPos, eased);
+        _bezierB.lerpVectors(_midPos, _endPos, eased);
+        cam.position.lerpVectors(_bezierA, _bezierB, eased);
+      }
+      cam.quaternion.slerpQuaternions(_startQuat, _endQuat, eased);
+      controls.target.lerpVectors(_startTarget, _endTarget, eased);
+
+      const nextFov = THREE.MathUtils.lerp(f.startFov, f.endFov, eased);
+      if (Math.abs(cam.fov - nextFov) > 0.005) {
+        cam.fov = nextFov;
+        cam.updateProjectionMatrix();
+      }
+
+      if (u >= 1) {
+        f.active = false;
+        isTransitioningRef.current = false;
+        cam.position.copy(_endPos);
+        controls.target.copy(_endTarget);
+        controls.enabled = true;
+        controls.update();
+        desiredDistanceRef.current = cam.position.distanceTo(controls.target);
+        desiredFovRef.current = f.endFov;
+        onTransitionComplete?.(f.arrivedId);
+      }
+      return;
+    }
+
+    if (isTransitioningRef.current) return;
 
     if (controlStyle === 'perch') {
       // Smooth cinema-lens FOV zoom while pivoting above rooftop/tower

@@ -185,6 +185,7 @@ export function Experience({
         <CameraControls
           mode={cameraMode}
           isPortrait={isPortrait}
+          isMobile={isMobile}
           activeViewpointId={activeViewpointId}
           transitionSignal={transitionSignal}
           resetSignal={resetSignal}
