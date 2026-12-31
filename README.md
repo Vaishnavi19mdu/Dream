@@ -1,114 +1,112 @@
-# DREAM — Phase 1: The World Foundation
+# DREAM — An Interactive 3D Experience
 
-An immersive, interactive 3D digital art environment inspired by the Brooklyn Bridge, Lower Manhattan, and the East River at golden hour.
+> Inspired by the cinematic world of *The Amazing Spider-Man 2*, DREAM is an interactive 3D experience that brings the atmosphere of New York City and the Brooklyn Bridge into an explorable digital environment.
 
-> **Phase 1 Scope:** Establishes the complete navigable 3D world — real-world proportioned Brooklyn Bridge architecture, golden-hour atmospheric lighting, animated East River water, Lower Manhattan skyline, smooth Discover camera controls, and a minimal exhibition interface. The **DREAM** installation itself belongs to Phase 2 and is intentionally not implemented yet.
+## Overview
 
----
+DREAM started with a simple idea: what if a cinematic environment could become a world that people could actually explore?
 
-## Features Implemented
+Inspired by the visual atmosphere of *The Amazing Spider-Man 2*, this project aims to recreate an immersive New York City environment centred around the Brooklyn Bridge.
 
-- **Brooklyn Bridge (USGS 3DEP LiDAR GLB):** Real-world scale (`1 unit = 1 meter`, 486.2 m main span, 83 m twin Gothic stone towers, four main cables, suspenders, diagonal stays, trusses, deck, and anchorages), grounded with granite tower caissons, approach viaducts, waterfront bulkheads, flagpoles, and subtle warm roadway lanterns.
-- **Golden-Hour Atmospheric Environment:** Custom GLSL Rayleigh/Mie sky dome with layered sunlit cirrus clouds, solar disk/glow, procedural Drei `<Lightformer>` IBL (no external HDR dependency), directional sunlight with PCF shadows fitted to the bridge span, dusk fill lighting, and scene-level golden exponential fog.
-- **Manhattan Skyline & Waterfront Context:** Hand-composed Lower Manhattan hero silhouettes (including tapered, setback, and pyramid crowns inspired by One WTC, 30 Park Place, Woolworth, 8 Spruce Street, and 40 Wall Street), distant curving Midtown horizon haze, and DUMBO/Brooklyn brick waterfront buildings using `InstancedMesh` and procedural PBR curtain-wall facade textures (albedo, emissive lit windows, roughness masks).
-- **East River Shader:** Lightweight GPU-animated custom GLSL water shader with gentle multi-directional ripples, Fresnel sky reflection, sun specular reflection path aligned to the setting sun, soft ambient occlusion beneath the bridge deck and towers, warm deck-lamp shimmer, and horizon haze blending.
-- **Discover Camera System:** Smooth damped OrbitControls for mouse drag, scroll zoom, touch drag, and pinch-to-zoom; sensible polar and distance limits; collision push-out envelopes preventing clipping through towers, anchorages, roadway deck, or below the water surface; GSAP-powered smooth Reset View (`R` key or button); responsive desktop & mobile portrait presets; extensible `CameraMode` router prepared for Phase 3 Free Roam mode.
-- **Minimal Exhibition UI:** Quiet ivory-and-gold typography (`DREAM`), subtle mode indicator (`Discover`), understated explore instruction, hairline Reset View button, and loading progress screen with graceful fade-out.
+Rather than creating a static 3D model, DREAM focuses on building an interactive experience where users can navigate the environment, discover different viewpoints and experience the surrounding cityscape.
 
----
+## Features
 
-## Tech Stack
+- **Interactive 3D Environment:** Explore a custom-built New York City-inspired environment.
+- **Brooklyn Bridge:** A detailed bridge environment featuring suspension cables, towers and surrounding infrastructure.
+- **Multiple Viewpoints:** Explore the environment from different perspectives and locations.
+- **Camera Navigation:** Interactive camera movement, zooming and viewpoint transitions.
+- **Auto Tour:** Experience selected locations through an automated camera tour.
+- **Environmental Design:** City skylines, waterfront buildings, greenery, lighting and river effects.
+- **Interactive Easter Eggs:** Hidden details and surprises throughout the experience.
+- **Responsive Experience:** Navigation and interface adaptations for desktop and mobile devices.
 
-- **React 18** + **TypeScript 5** + **Vite 6**
-- **Three.js** (`0.170`)
-- **React Three Fiber** (`@react-three/fiber` `8.17`)
-- **@react-three/drei** (`9.122`)
-- **GSAP** (`3.12`)
-- **CSS** (minimal custom styling, zero UI framework bloat)
+## Technologies Used
 
----
+- React
+- TypeScript
+- Vite
+- Three.js / React Three Fiber
+- AI-assisted development with Antigravity
 
-## Project Structure
+## Getting Started
 
-```text
-├── public/
-│   └── models/
-│       └── brooklyn-bridge.glb      # CC0 Brooklyn Bridge (USGS 3DEP LiDAR)
-├── src/
-│   ├── components/
-│   │   ├── camera/
-│   │   │   ├── cameraConfig.ts      # Desktop & mobile presets, CameraMode types
-│   │   │   ├── CameraControls.tsx   # Extensible mode router (Discover / future Free Roam)
-│   │   │   └── DiscoverCamera.tsx   # Damped orbit, bridge collision safety, GSAP reset
-│   │   ├── experience/
-│   │   │   ├── Bridge.tsx           # GLB bridge loader, alignment, caissons, lamps, viaducts
-│   │   │   ├── Environment.tsx      # Golden-hour GLSL sky dome + procedural Lightformer IBL
-│   │   │   ├── Experience.tsx       # R3F Canvas, tone mapping, fog, WebGL fallback
-│   │   │   ├── Lighting.tsx         # Sun key light + shadows, dusk fill, hemisphere bounce
-│   │   │   ├── River.tsx            # Custom GLSL animated East River shader
-│   │   │   └── Skyline.tsx          # Hero Lower Manhattan towers + InstancedMesh infill
-│   │   └── interface/
-│   │       ├── ExperienceUI.tsx     # Minimal title, mode badge, explore hint, reset
-│   │       ├── LoadingScreen.tsx    # Progress screen tracking GLB initialization
-│   │       └── ResetView.tsx        # Hairline reset-camera button
-│   ├── hooks/
-│   │   └── useIsMobile.ts           # Responsive device/touch/orientation hook
-│   ├── styles/
-│   │   └── index.css                # Exhibition theme & responsive layout
-│   ├── utils/
-│   │   ├── sceneConstants.ts        # Measured bridge coordinates, sun vector, exclusions
-│   │   └── textures.ts              # Procedural PBR facade & stone canvas textures
-│   ├── App.tsx                      # Root state, error boundary, R shortcut
-│   └── main.tsx                     # Application entry point
-├── index.html
-├── package.json
-├── tsconfig.json
-└── vite.config.ts
+### Prerequisites
+
+- Node.js
+- npm
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone <repository-url>
 ```
 
----
+Navigate into the project directory:
 
-## Running Locally
+```bash
+cd Dream
+```
+
+Install dependencies:
 
 ```bash
 npm install
+```
+
+Start the development server:
+
+```bash
 npm run dev
 ```
 
-Open the local URL printed by Vite (default `http://localhost:5173`).
+Open the local URL displayed in your terminal to explore DREAM.
+
+### Production Build
 
 To create a production build:
 
 ```bash
 npm run build
+```
+
+To preview the production build locally:
+
+```bash
 npm run preview
 ```
 
-**Controls:**
-- **Desktop:** Drag to orbit · Scroll to zoom · Press `R` or click **Reset View** to restore the initial panoramic composition.
-- **Mobile / Touch:** Drag to orbit · Pinch to zoom · Tap **Reset View**.
+## Development Journey
+
+DREAM was also a learning experience in AI-assisted development.
+
+Working with Antigravity helped me become more comfortable with:
+
+- Translating visual ideas into technical requirements.
+- Breaking complex features into smaller implementation tasks.
+- Iterative development and debugging.
+- Refining AI-generated code through testing and feedback.
+- Understanding the relationship between different components of an interactive 3D application.
+
+The project involved continuous experimentation, troubleshooting and refinement to bring the original concept closer to the intended experience.
+
+## Future Improvements
+
+- Further improvements to environmental detail and realism.
+- More responsive and natural navigation.
+- Additional interactive elements.
+- Continued performance optimisation across devices.
+
+## Live Experience
+
+[Explore DREAM](<live-demo-url>)
+
+## Author
+
+Created as a personal creative-development project.
 
 ---
 
-## Asset Credits & Licensing
-
-| Asset | Source | Author / Notes | License |
-| --- | --- | --- | --- |
-| `public/models/brooklyn-bridge.glb` | [3D Model Repository (`3dmr=118`)](https://3dmr.eu/api/model/118) | `ysimonx` — modelled in SolidCraft from **USGS 3DEP LiDAR** data (New York City). Embedded PBR materials (`Granit et calcaire`, `Acier peint — Brooklyn Bridge Tan`). | **CC0 1.0 Universal (Public Domain)** |
-| `public/models/one-world-trade.glb` | [3D Model Repository (`3dmr=109`)](https://3dmr.eu/api/model/109) | `ysimonx` — modelled in SolidCraft from **USGS 3DEP LiDAR** data (New York City). | **CC0 1.0 Universal (Public Domain)** |
-| `public/models/empire-state.glb` | [3D Model Repository (`3dmr=106`)](https://3dmr.eu/api/model/106) | `ysimonx` — modelled in SolidCraft from **USGS 3DEP LiDAR** data (New York City). | **CC0 1.0 Universal (Public Domain)** |
-| `public/models/chrysler-building.glb` | [3D Model Repository (`3dmr=116`)](https://3dmr.eu/api/model/116) | `ysimonx` — modelled in SolidCraft from **USGS 3DEP LiDAR** data (New York City). | **CC0 1.0 Universal (Public Domain)** |
-| Embedded PBR textures (`Plaster001`, `Metal027`) | [ambientCG](https://ambientcg.com/) | Bundled inside `brooklyn-bridge.glb` | **CC0 1.0 Universal (Public Domain)** |
-| Skyline facade & stone textures | Procedural CanvasTextures | Generated at runtime in `src/utils/textures.ts` | Project code |
-| Golden-hour sky & East River shaders | Custom GLSL | Implemented in `Environment.tsx` & `River.tsx` | Project code |
-
----
-
-## Phase 2 Readiness
-
-The world foundation is structured so **Phase 2 (the DREAM installation)** can be mounted directly as a sibling component inside `<Canvas>` (in `Experience.tsx`) using the exact real-world meter coordinates exported from `src/utils/sceneConstants.ts` (`BRIDGE_METRICS`):
-
-- Main span centerlines: `manhattanTowerX = -243.1`, `brooklynTowerX = +243.1` (`486.2 m` span)
-- Tower apex height: `83.0 m`
-- Bridge deck centerline: `getDeckY(x)` / `getDeckCenterZ(x)`
-- Camera architecture: `CameraControls.tsx` already routes by `CameraMode`, ready for Phase 3 Free Roam mode without rewriting the scene.
+*An idea inspired by cinema, built into an environment you can explore.*
