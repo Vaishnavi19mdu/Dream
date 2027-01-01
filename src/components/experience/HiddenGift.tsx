@@ -385,7 +385,7 @@ function playGentleFlagBeep(): void {
     osc.start(now);
     osc.stop(now + 0.3);
     osc.onended = () => {
-      ctx.close().catch(() => {});
+      ctx.close().catch(() => { });
     };
   } catch {
     // Gracefully ignore if browser audio is unavailable/restricted
@@ -409,7 +409,7 @@ interface HiddenGiftFlagProps {
  * - Normal state everywhere: bright, clean, unlit slightly glossy RED (no glow, no gold, no light).
  * - Entering Installation Close-Up: exact 2.1 s smooth transition to warm luminous GOLD.
  * - Clicking/tapping the flag (ONLY inside Installation Close-Up): smoothly fades in the borderless
- *   floating text `this is a gift for u 💖` slightly ABOVE the flag, holds for EXACTLY 3.4 s AFTER
+ *   floating text slightly ABOVE the flag, holds for EXACTLY 3.4 s AFTER
  *   fade-in finishes, then smoothly fades out. Repeatable with zero duplicate timers or overlaps.
  * - Leaving Installation Close-Up: immediately hides the message and restores plain bright red.
  */
@@ -676,9 +676,8 @@ export function HiddenGiftFlag({ inCloseUp }: HiddenGiftFlagProps) {
         style={{ pointerEvents: 'none' }}
       >
         <div
-          className={`flag-floating-note ${
-            msgPhase === 'appearing' || msgPhase === 'visible' ? 'is-visible' : ''
-          }`}
+          className={`flag-floating-note ${msgPhase === 'appearing' || msgPhase === 'visible' ? 'is-visible' : ''
+            }`}
           aria-live="polite"
         >
           {FLAG_GIFT_MESSAGE}

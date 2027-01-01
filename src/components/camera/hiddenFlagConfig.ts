@@ -9,7 +9,7 @@ export const PAPER_CLUE_TEXT =
   'Go to the installation... close up... pssst... THE FLAG.' as const;
 
 /** Exact floating message beside the golden flag in Installation Close-Up. */
-export const FLAG_GIFT_MESSAGE = 'this is a gift for u 💖' as const;
+export const FLAG_GIFT_MESSAGE = 'Welcome✨' as const;
 
 /** Physical world position of the small rugged paper note lying flat on Gwen's pedestrian walkway. */
 export const PAPER_CLUE_POSITION: [number, number, number] = [
